@@ -147,7 +147,7 @@ The default (3) can be changed via:
   $ sq config set diff.lines N
 
 Exit status is 0 if inputs are the same, 1 if different, 2 on any error.`,
-		Args: cobra.ExactArgs(2),
+		Args: diffArgs,
 		ValidArgsFunction: (&handleTableCompleter{
 			handleRequired: true,
 			max:            2,
@@ -196,6 +196,12 @@ Exit status is 0 if inputs are the same, 1 if different, 2 on any error.`,
   $ sq diff @prod/sakila @staging/sakila --data --stop 0`,
 	}
 
+	// Flag parsing errors are usage errors, which must not be conflated with
+	// exit code 1 (inputs differ). See diffArgs.
+	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
+		return errz.WithExitCode(err, 2)
+	})
+
 	addOptionFlag(cmd.Flags(), OptDiffNumLines)
 	addOptionFlag(cmd.Flags(), OptDiffStopAfter)
 	addOptionFlag(cmd.Flags(), OptDiffDataFormat)
@@ -220,6 +226,15 @@ Exit status is 0 if inputs are the same, 1 if different, 2 on any error.`,
 
 	addOptionFlag(cmd.Flags(), driver.OptIngestCache)
 	return cmd
+}
+
+// diffArgs validates the args for the diff command. A usage error exits 2,
+// because exit code 1 is reserved for "inputs differ".
+func diffArgs(cmd *cobra.Command, args []string) error {
+	if err := cobra.ExactArgs(2)(cmd, args); err != nil {
+		return errz.WithExitCode(err, 2)
+	}
+	return nil
 }
 
 // execDiff compares sources or tables.
